@@ -1,0 +1,21 @@
+{
+  "extends": ["next/core-web-vitals", "next/typescript", "prettier"],
+  "parser": "@typescript-eslint/parser",
+  "plugins": ["@typescript-eslint", "prettier"],
+  "rules": {
+    "@typescript-eslint/explicit-function-return-type": "off",
+    "@typescript-eslint/no-unused-vars": "off",
+    "@typescript-eslint/no-explicit-any": "off",
+    "@next/next/no-img-element": "error",
+    "react-hooks/exhaustive-deps": "off",
+    "prefer-const": "error",
+    "no-var": "error",
+    "prettier/prettier": "off"
+  },
+  "env": {
+    "browser": true,
+    "es6": true,
+    "node": true,
+    "jest": true
+  }
+}

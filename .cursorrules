@@ -1,0 +1,51 @@
+# 旅遊行程報價系統 - Cursor AI 規則
+
+## 技術棧
+- Next.js 15 + TypeScript + Chakra UI
+- Zustand (僅限 Itinerary) + SWR (其他 CRUD)
+- Strapi CMS 後端
+
+## 資料流程模式
+### Store 模式 (僅這些場景)
+- Itinerary 編輯: `useItineraryEditorStore()`
+- 認證狀態: `useAuthStore()`
+- 特點: 持久化編輯狀態、追蹤 isDirty
+
+### SWR 模式 (主要模式)
+- 所有列表: Attractions, Hotels, Meals, Transportations
+- 模式: `useSWR(['resource', params], fetcher, {suspense: true})`
+- CRUD 後必須: `mutate()` 重新驗證
+
+### 直接 API (特殊場景)
+- 公開頁面、一次性載入
+
+## 關鍵約定
+1. 認證: Strapi 內建認證 + Cookie 儲存 JWT
+2. API: 原生 fetch + `Bearer ${token}`
+3. 型別: 都放在 `src/types/models/`
+4. API 服務: 都放在 `src/services/strapi/`
+5. 錯誤處理: Store 用 try-catch, SWR 用 error 屬性
+6. 樣式組織: 模組化管理，從 `@/styles` 統一導入
+
+## 樣式檔案組織
+- `src/styles/theme.ts`: 純 Chakra UI 主題配置
+- `src/styles/design-tokens.ts`: 設計令牌 (漸層、配色)
+- `src/styles/business-config.ts`: 業務配置 (狀態、項目)
+- `src/styles/icon-system.ts`: 圖標系統管理
+- `src/styles/index.ts`: 統一導出入口
+
+## 禁止建議
+- ❌ 其他狀態管理 (Redux, React Query)
+- ❌ 其他 UI 庫 (Material-UI, Ant Design)
+- ❌ 外部認證 (Auth0, Firebase)
+- ❌ 其他 HTTP 客戶端 (axios)
+- ❌ localStorage/sessionStorage (用 Cookie)
+
+## 程式碼風格
+- 使用 arrow functions
+- 嚴格 TypeScript (避免 any)
+- Chakra UI + `useColorModeValue()` 深色模式
+- 繁體中文註解和錯誤訊息
+
+## 參考架構
+詳細架構圖見: `doc/PlantUML/README.md` 

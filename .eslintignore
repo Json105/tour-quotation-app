@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.config.js
+*.config.ts
+next-env.d.ts
+.env*
+public/**/*.{png,jpg,jpeg,gif,svg,ico}

@@ -1,0 +1,124 @@
+@startuml SharedSearchFlow
+title "共用搜尋篩選分頁列表流程"\n"旅遊行程報價系統 - 項目管理與選擇器流程"
+
+skinparam backgroundColor transparent
+skinparam componentStyle rectangle
+skinparam linetype ortho
+
+' 定義角色和組件
+actor User as "使用者"
+participant ItemsPage as "Items 頁面\n(景點/飯店/餐食/交通)" #lightblue
+participant ItineraryPanel as "ItineraryItemsPanel\n(行程項目面板)" #lightgreen
+participant SearchDialog as "ItemSearchDialog\n(項目搜尋對話框)" #orange
+participant Hook as "useItemList Hook\n(共用資料邏輯)" #yellow
+participant SWR as "SWR\n(資料快取)" #lightcoral
+participant API as "Strapi API\n(後端服務)" #lightgray
+
+' 分組
+box "前端頁面層" #lightblue
+    participant ItemsPage
+    participant ItineraryPanel
+end box
+
+box "共用組件層" #lightgreen
+    participant SearchDialog
+    participant Hook
+end box
+
+box "資料服務層" #lightcoral
+    participant SWR
+    participant API
+end box
+
+' === 場景1：Items 頁面管理流程 ===
+group "Items 頁面管理流程"
+    User -> ItemsPage: "1. 進入項目管理頁面"
+    ItemsPage -> Hook: "2. useItemList(type, options)"
+    note right: "options = {\n  defaultLimit: 10,\n  enablePagination: true,\n  suspense: true\n}"
+    
+    Hook -> SWR: "3. useSWR([type, params], fetcher)"
+    SWR -> API: "4. 發送 API 請求 (GET /api/{type})"
+    API --> SWR: "5. 回傳資料 {data, meta}"
+    SWR --> Hook: "6. 解構資料 {items, pagination}"
+    Hook --> ItemsPage: "7. 回傳狀態 {items, searchInput,\n page, limit, isValidating...}"
+    
+    ItemsPage -> User: "8. 渲染表格 + 搜尋框 + 分頁控制"
+    
+    ' 搜尋操作
+    User -> ItemsPage: "9. 輸入搜尋關鍵字"
+    ItemsPage -> Hook: "10. setSearchInput(keyword)"
+    User -> ItemsPage: "11. 點擊搜尋按鈕"
+    ItemsPage -> Hook: "12. handleSearch()"
+    Hook -> Hook: "13. setSearch(searchInput)\n setPage(1)"
+    Hook -> SWR: "14. 觸發新的 SWR 請求"
+    note right: "key 變更為 [type, {search, page, limit}]"
+    SWR -> API: "15. 帶搜尋參數的 API 請求"
+    API --> SWR: "16. 過濾後的資料"
+    SWR --> Hook: "17. 更新資料"
+    Hook --> ItemsPage: "18. 重新渲染搜尋結果"
+    
+    ' 分頁操作
+    User -> ItemsPage: "19. 點擊分頁按鈕"
+    ItemsPage -> Hook: "20. setPage(newPage)"
+    Hook -> SWR: "21. 觸發分頁請求"
+    SWR -> API: "22. 分頁 API 請求"
+    API --> SWR: "23. 分頁資料"
+    SWR --> Hook: "24. 更新分頁資料"
+    Hook --> ItemsPage: "25. 重新渲染頁面"
+end
+
+' === 場景2：行程編輯器項目選擇流程 ===
+group "行程編輯器項目選擇流程"
+    User -> ItineraryPanel: "26. 點擊「新增項目」按鈕"
+    ItineraryPanel -> Hook: "27. useItemList(type, selectorOptions)"
+    note right: "selectorOptions = {\n  defaultLimit: 100,\n  enablePagination: false,\n  suspense: false\n}"
+    
+    Hook -> SWR: "28. useSWR([type, params], fetcher)"
+    SWR -> API: "29. 發送選擇器模式 API 請求"
+    API --> SWR: "30. 大量項目資料"
+    SWR --> Hook: "31. 選擇器資料"
+    Hook --> ItineraryPanel: "32. 傳遞搜尋相關 props"
+    
+    ItineraryPanel -> SearchDialog: "33. 開啟對話框\n 傳遞 {items, searchInput,\n handleSearch, clearSearch...}"
+    SearchDialog -> User: "34. 顯示項目選擇對話框"
+    
+    ' 對話框內搜尋
+    User -> SearchDialog: "35. 輸入搜尋關鍵字"
+    SearchDialog -> ItineraryPanel: "36. setSearchInput(keyword)"
+    ItineraryPanel -> Hook: "37. 更新搜尋狀態"
+    User -> SearchDialog: "38. 點擊搜尋"
+    SearchDialog -> ItineraryPanel: "39. onSearch()"
+    ItineraryPanel -> Hook: "40. handleSearch()"
+    Hook -> SWR: "41. 重新搜尋"
+    SWR -> API: "42. 搜尋 API 請求"
+    API --> SWR: "43. 搜尋結果"
+    SWR --> Hook: "44. 更新搜尋結果"
+    Hook --> ItineraryPanel: "45. 新的 items 陣列"
+    ItineraryPanel --> SearchDialog: "46. 更新候選項目列表"
+    
+    ' 項目選擇
+    User -> SearchDialog: "47. 選擇項目"
+    SearchDialog -> SearchDialog: "48. 更新本地選擇狀態"
+    User -> SearchDialog: "49. 點擊確認"
+    SearchDialog -> ItineraryPanel: "50. onAdd(selectedObjects)"
+    ItineraryPanel -> ItineraryPanel: "51. 合併到已選項目"
+    ItineraryPanel -> User: "52. 更新已選項目列表"
+end
+
+' === 共用資料狀態管理 ===
+group "共用資料狀態管理"
+    note over Hook, SWR: "狀態管理架構"
+    
+    Hook -> Hook: "searchInput (輸入框狀態)"
+    Hook -> Hook: "search (實際搜尋參數)"
+    Hook -> Hook: "page, limit (分頁狀態)"
+    Hook -> Hook: "isPending (過渡狀態)"
+    
+    SWR -> SWR: "isValidating (載入狀態)"
+    SWR -> SWR: "error (錯誤狀態)"
+    SWR -> SWR: "mutate (手動重新驗證)"
+    
+    note over API: "API 參數格式\n{search?: string, page?: number,\n limit?: number}"
+end
+
+@enduml

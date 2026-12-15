@@ -1,0 +1,185 @@
+@startuml 錯誤處理流程圖
+title 旅遊行程報價系統 - 錯誤處理流程
+
+skinparam activity {
+  BackgroundColor #lightblue
+  BorderColor #blue
+  FontColor #black
+}
+
+skinparam activityDiamond {
+  BackgroundColor #lightyellow
+  BorderColor #orange
+}
+
+start
+
+:使用者操作;
+
+if (操作類型?) then (Store 操作)
+  
+  :調用 Store Action;
+  
+  if (API 呼叫?) then (是)
+    :Store -> API Service;
+    
+    if (網路錯誤?) then (是)
+      :API Service 拋出網路錯誤;
+      :Store 捕獲錯誤;
+      :Store 設定 error 狀態;
+      :元件顯示網路錯誤通知;
+      stop
+    elseif (認證錯誤 401?) then (是)
+      :API Service 拋出認證錯誤;
+      :Store 捕獲錯誤;
+      :自動觸發登出流程;
+      :清除本地認證資訊;
+      :重定向到登入頁面;
+      stop
+    elseif (伺服器錯誤 5xx?) then (是)
+      :API Service 拋出伺服器錯誤;
+      :Store 捕獲錯誤;
+      :Store 設定 error 狀態;
+      :元件顯示伺服器錯誤通知;
+      stop
+    elseif (業務邏輯錯誤 4xx?) then (是)
+      :API Service 拋出業務錯誤;
+      :Store 捕獲錯誤;
+      :Store 設定 error 狀態;
+      :元件顯示具體錯誤訊息;
+      stop
+    else (成功)
+      :API 回傳資料;
+      :Store 更新狀態;
+      :元件重新渲染;
+    endif
+    
+  else (否)
+    :純 Store 狀態更新;
+    :元件重新渲染;
+  endif
+  
+elseif (操作類型?) then (SWR 操作)
+  
+  :SWR Hook 觸發;
+  
+  if (快取存在且有效?) then (是)
+    :回傳快取資料;
+    :背景重新驗證;
+    
+    fork
+      :元件立即渲染快取資料;
+    fork again
+      if (背景驗證失敗?) then (是)
+        :SWR 設定錯誤狀態;
+        :元件顯示錯誤指示器;
+        
+        if (啟用錯誤重試?) then (是)
+          :SWR 自動重試;
+          if (重試成功?) then (是)
+            :更新快取;
+            :元件重新渲染新資料;
+          else (失敗)
+            :達到重試上限;
+            :維持錯誤狀態;
+          endif
+        endif
+        
+      else (成功)
+        :靜默更新快取;
+        :元件重新渲染新資料;
+      endif
+    end fork
+    
+  else (否)
+    :SWR -> API Service;
+    
+    if (API 呼叫失敗?) then (是)
+      :SWR 設定錯誤狀態;
+      :元件顯示載入錯誤;
+      
+      if (啟用錯誤重試?) then (是)
+        :SWR 自動重試;
+        :顯示重試中狀態;
+        if (重試成功?) then (是)
+          :SWR 設定資料;
+          :元件渲染資料;
+        else (失敗)
+          :達到重試上限;
+          :顯示最終錯誤;
+        endif
+      endif
+      
+    else (成功)
+      :SWR 快取資料;
+      :元件渲染資料;
+    endif
+  endif
+  
+else (直接 API 呼叫)
+  
+  :元件直接調用 API;
+  
+  if (API 呼叫失敗?) then (是)
+    :API Service 拋出錯誤;
+    :元件 catch 錯誤;
+    :顯示錯誤通知;
+    
+    if (需要使用者重試?) then (是)
+      :顯示重試按鈕;
+      :等待使用者操作;
+    endif
+    
+  else (成功)
+    :元件處理回應資料;
+    :顯示成功狀態;
+  endif
+  
+endif
+
+stop
+
+note right
+  錯誤類型定義：
+  
+  **網路錯誤**
+  - 連線逾時
+  - DNS 解析失敗
+  - 網路中斷
+  
+  **認證錯誤 (401)**
+  - Token 過期
+  - Token 無效
+  - 權限不足
+  
+  **業務邏輯錯誤 (4xx)**
+  - 資料驗證失敗
+  - 資源不存在 (404)
+  - 操作衝突 (409)
+  
+  **伺服器錯誤 (5xx)**
+  - 內部伺服器錯誤
+  - 服務暫時不可用
+  - 資料庫連線失敗
+end note
+
+note left
+  錯誤處理策略：
+  
+  **Store 模式**
+  - 統一錯誤狀態管理
+  - 持久化錯誤訊息
+  - 手動重試機制
+  
+  **SWR 模式**
+  - 自動錯誤重試
+  - 快取降級策略
+  - 背景錯誤處理
+  
+  **直接 API 模式**
+  - 即時錯誤回饋
+  - 使用者主導重試
+  - 簡單錯誤顯示
+end note
+
+@enduml 

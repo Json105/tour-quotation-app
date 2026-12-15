@@ -1,0 +1,3 @@
+export PATH="$PWD/node_modules/.bin:$PATH"
+yarn lint-staged
+yarn test

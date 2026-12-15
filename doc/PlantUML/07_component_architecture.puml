@@ -1,0 +1,151 @@
+@startuml 元件架構圖
+title 旅遊行程報價系統 - 元件架構與資料訂閱模式
+
+package "頁面層 Page Layer" {
+  
+  package "行程管理 Itinerary Management" {
+    component [行程列表頁面\nItinerariesPage] as ItineraryList #lightblue
+    component [行程編輯頁面\nItineraryEditPage] as ItineraryEdit #lightgreen
+    component [行程詳細頁面\nItineraryDetailPage] as ItineraryDetail #lightblue
+  }
+  
+  package "資源管理 Resource Management" {
+    component [景點列表頁面\nAttractionsPage] as AttractionList #yellow
+    component [飯店列表頁面\nHotelsPage] as HotelList #yellow
+    component [餐食列表頁面\nMealsPage] as MealList #yellow
+    component [交通列表頁面\nTransportationsPage] as TransportationList #yellow
+  }
+  
+  package "公開頁面 Public Pages" {
+    component [公開行程檢視\nPublicItineraryPage] as PublicView #lightcyan
+    component [確認單檢視\nConfirmationSheetPage] as ConfirmationView #lightcyan
+    component [報價單檢視\nQuotationSheetPage] as QuotationView #lightcyan
+  }
+  
+  package "認證頁面 Auth Pages" {
+    component [登入頁面\nLoginPage] as LoginPage #pink
+  }
+}
+
+package "狀態管理層 State Management Layer" {
+  
+  package "Zustand Stores" {
+    component [行程 Store\nitineraryStore] as ItineraryStore #lightblue
+    component [行程編輯器 Store\nitineraryEditorStore] as EditorStore #lightgreen
+    component [認證 Store\nauthStore] as AuthStore #pink
+    component [景點 Store\nattractionStore] as AttractionStore #lightyellow
+    component [飯店 Store\nhotelStore] as HotelStore #lightyellow
+    component [餐食 Store\nmealStore] as MealStore #lightyellow
+    component [交通 Store\ntransportationStore] as TransportationStore #lightyellow
+  }
+  
+  package "SWR Hooks" {
+    component [SWR Hook] as SWR #lightcyan
+  }
+}
+
+package "API 服務層 API Service Layer" {
+  component [Itinerary API\nitinerary.ts] as ItineraryAPI
+  component [Attraction API\nattraction.ts] as AttractionAPI
+  component [Hotel API\nhotel.ts] as HotelAPI
+  component [Meal API\nmeal.ts] as MealAPI
+  component [Transportation API\ntransportation.ts] as TransportationAPI
+  component [Auth API\nauth.ts] as AuthAPI
+}
+
+package "Strapi Backend" {
+  database "Strapi CMS" as Strapi
+}
+
+' ========== 行程相關資料流 (使用 Store) ==========
+ItineraryList --> SWR : 訂閱列表資料
+SWR --> ItineraryAPI : 取得行程列表
+ItineraryAPI --> Strapi : HTTP 請求
+
+ItineraryEdit --> EditorStore : 訂閱編輯狀態
+EditorStore --> ItineraryAPI : CRUD 操作
+ItineraryAPI --> Strapi : HTTP 請求
+
+ItineraryDetail --> ItineraryStore : 訂閱單一行程
+ItineraryStore --> ItineraryAPI : 取得行程詳細
+
+' ========== 資源管理資料流 (使用 SWR) ==========
+AttractionList --> SWR : 訂閱景點列表
+SWR --> AttractionAPI : 取得景點資料
+AttractionAPI --> Strapi : HTTP 請求
+
+HotelList --> SWR : 訂閱飯店列表
+SWR --> HotelAPI : 取得飯店資料
+HotelAPI --> Strapi : HTTP 請求
+
+MealList --> SWR : 訂閱餐食列表
+SWR --> MealAPI : 取得餐食資料
+MealAPI --> Strapi : HTTP 請求
+
+TransportationList --> SWR : 訂閱交通列表
+SWR --> TransportationAPI : 取得交通資料
+TransportationAPI --> Strapi : HTTP 請求
+
+' ========== 公開頁面資料流 (直接 API) ==========
+PublicView --> ItineraryAPI : 直接 API 呼叫
+ConfirmationView --> ItineraryAPI : 直接 API 呼叫
+QuotationView --> ItineraryAPI : 直接 API 呼叫
+
+' ========== 認證資料流 ==========
+LoginPage --> AuthStore : 登入操作
+AuthStore --> AuthAPI : 認證 API
+AuthAPI --> Strapi : 認證請求
+
+' ========== Store 內部關聯 (僅供參考，實際上沒有直接連接) ==========
+AttractionList -.-> AttractionStore : 參考 Store (CRUD 操作)
+HotelList -.-> HotelStore : 參考 Store (CRUD 操作) 
+MealList -.-> MealStore : 參考 Store (CRUD 操作)
+TransportationList -.-> TransportationStore : 參考 Store (CRUD 操作)
+
+note top of EditorStore
+  **行程編輯專用 Store**
+  - 持久化編輯狀態
+  - 追蹤 isDirty 變更
+  - 智慧圖片篩選
+  - 離線編輯支援
+end note
+
+note top of SWR
+  **SWR 特點**
+  - 自動快取管理
+  - 背景重新驗證
+  - 重複請求去除
+  - 錯誤重試機制
+  - 離線支援
+end note
+
+note right of AttractionStore
+  **資源 Stores (輔助用)**
+  - 主要用於 CRUD 操作
+  - 不用於列表訂閱
+  - 配合 SWR 使用
+end note
+
+note bottom of PublicView
+  **公開頁面特點**
+  - 無需認證
+  - 使用公開 API Token
+  - 直接 API 呼叫
+  - 不使用 Store/SWR
+end note
+
+legend right
+  **資料訂閱模式說明**
+  
+  |顏色|模式|說明|
+  |#lightblue|Store 訂閱|使用 Zustand Store 管理狀態|
+  |#lightgreen|Store 編輯|專用編輯器 Store|
+  |#yellow|SWR 訂閱|使用 SWR Hook 管理快取|
+  |#lightcyan|直接 API|直接呼叫 API 服務|
+  |#pink|認證相關|認證狀態管理|
+  
+  **虛線**: 參考關係，非直接訂閱
+  **實線**: 直接資料流關係
+end legend
+
+@enduml 

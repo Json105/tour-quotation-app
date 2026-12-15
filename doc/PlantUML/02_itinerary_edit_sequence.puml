@@ -1,0 +1,92 @@
+@startuml Itinerary編輯流程序列圖
+title 旅遊行程報價系統 - Itinerary 編輯流程 (使用 Zustand Store)
+
+actor User as U
+participant "頁面元件\nItineraryPage" as Page
+participant "Zustand Store\nitineraryEditorStore" as Store
+participant "API Service\nitinerary.ts" as API
+participant "Strapi CMS" as Strapi
+participant "Type Models\nitinerary.ts" as Types
+
+== 初始化編輯模式 ==
+U -> Page : 點擊編輯行程
+Page -> Store : fetchById(id)
+activate Store
+Store -> API : getItinerary(token, id)
+activate API
+API -> Strapi : GET /itineraries/{id}
+Strapi --> API : 回傳 Strapi 格式資料
+API -> Types : mapItinerary(data)
+Types --> API : 標準化 Itinerary 型別
+API --> Store : 回傳 Itinerary 物件
+deactivate API
+Store -> Store : setData(itinerary, 'edit')
+Store -> Store : setDirty(false)
+Store --> Page : 更新狀態
+deactivate Store
+Page -> Page : 渲染編輯介面
+
+== 編輯主要設定 ==
+U -> Page : 修改行程名稱/天數等
+Page -> Store : updateMainSettings(data)
+activate Store
+Store -> Store : 更新 data 狀態
+Store -> Store : setDirty(true)
+Store --> Page : 觸發重新渲染
+deactivate Store
+
+== 編輯每日行程 ==
+U -> Page : 修改第N天行程
+Page -> Store : updateDailyItinerary(day, data)
+activate Store
+Store -> Store : 更新 dailyItineraries[day]
+Store -> Store : cleanupItineraryImages() // 根據季節篩選圖片
+Store -> Store : setDirty(true)
+Store --> Page : 觸發重新渲染
+deactivate Store
+
+== 編輯交通資訊 ==
+U -> Page : 修改交通安排
+Page -> Store : updateTransportationDetails(details)
+activate Store
+Store -> Store : 更新 transportationDetails
+Store -> Store : setDirty(true)
+Store --> Page : 觸發重新渲染
+deactivate Store
+
+== 儲存變更 ==
+U -> Page : 點擊儲存
+Page -> Store : saveToApi()
+activate Store
+Store -> API : updateItinerary(token, id, data)
+activate API
+API -> Strapi : PUT /itineraries/{id}
+Strapi --> API : 回傳更新後資料
+API -> Types : mapItinerary(data)
+Types --> API : 標準化 Itinerary 型別
+API --> Store : 回傳更新後 Itinerary
+deactivate API
+Store -> Store : setData(updatedItinerary)
+Store -> Store : setDirty(false)
+Store --> Page : 回傳成功訊息
+deactivate Store
+Page -> Page : 顯示成功通知
+
+== 錯誤處理 ==
+alt 儲存失敗
+    API -> API : 拋出錯誤
+    API --> Store : throw Error
+    Store -> Store : setError(errorMessage)
+    Store --> Page : 錯誤狀態
+    Page -> Page : 顯示錯誤通知
+end
+
+note over Store
+  Store 特點：
+  - 持久化編輯狀態
+  - 追蹤 isDirty 狀態
+  - 支援離線編輯
+  - 智慧圖片篩選
+end note
+
+@enduml 

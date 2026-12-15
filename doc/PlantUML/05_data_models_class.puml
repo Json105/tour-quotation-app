@@ -1,0 +1,271 @@
+@startuml 資料模型類別圖
+title 旅遊行程報價系統 - 資料模型類別圖
+
+package "核心行程模型 Core Itinerary Models" {
+  class Itinerary {
+    +id: string
+    +documentId: string
+    +name: string
+    +subtitle: string
+    +contactName: string
+    +departureDate: string
+    +duration: number
+    +numberOfTravelers: number
+    +quotationType: QuotationType
+    +flights: Flight[]
+    +dailyItineraries: DailyItinerary[]
+    +costItem: CostItem
+    +exchangeRate: number
+    +orderStatus: OrderStatus
+    +createdAt: string
+    +updatedAt: string
+    +transportationDetails: TransportationDetail[]
+    +sellingPrice: number
+    +destinationCurrency: string
+    +confirmationSheet?: ConfirmationSheet
+    +quotationSheet?: QuotationSheet
+  }
+
+  class DailyItinerary {
+    +date: string
+    +title: string
+    +description: string
+    +items: DailyItems
+  }
+
+  class DailyItems {
+    +hotels: DailyHotel[]
+    +attractions: Attraction[]
+    +meals: Meal[]
+  }
+
+  class CostItem {
+    +otherFees: number
+    +insuranceFee: number
+  }
+}
+
+package "基本資源模型 Basic Resource Models" {
+  class Attraction {
+    +id: string
+    +documentId: string
+    +name: string
+    +cost: number
+    +websiteUrl: string
+    +description: string
+    +regionCode: string
+    +images: AttractionImage[]
+    +createdAt: string
+    +updatedAt: string
+    +publishedAt: string
+  }
+
+  class AttractionImage {
+    +url: string
+    +name: string
+  }
+
+  class Hotel {
+    +id: string
+    +documentId: string
+    +name: string
+    +cost: number
+    +websiteUrl: string
+    +description: string
+    +regionCode: string
+    +createdAt: string
+    +updatedAt: string
+    +publishedAt: string
+  }
+
+  class DailyHotel {
+    +cost: number
+    +mealType: MealType
+  }
+
+  class Meal {
+    +id: string
+    +documentId: string
+    +name: string
+    +cost: number
+    +websiteUrl: string
+    +description: string
+    +regionCode: string
+    +createdAt: string
+    +updatedAt: string
+    +publishedAt: string
+  }
+
+  class Transportation {
+    +id: string
+    +documentId: string
+    +name: string
+    +dailyRate: number
+    +overtimeRate: number
+    +overKilometerRate: number
+    +driverMealCost: number
+    +driverAccommodationCost: number
+    +description: string
+    +createdAt: string
+    +updatedAt: string
+    +publishedAt: string
+  }
+
+  class TransportationDetail {
+    +days: number
+    +overtimeHours: number
+    +overtimeKilometers: number
+    +driverLunchCount: number
+    +driverDinnerCount: number
+    +driverAccommodationCount: number
+  }
+
+  class Flight {
+    +flightNumber: string
+    +departureTime: string
+    +arrivalTime: string
+    +departureAirport: string
+    +arrivalAirport: string
+    +airline: string
+  }
+}
+
+package "文件模型 Document Models" {
+  class ConfirmationSheet {
+    +orderNumber: string
+    +groupNumber: string
+    +reportTime: string
+    +reportLocation: string
+    +localContact: string
+    +destinationContact: string
+    +notes: string
+    +transportationInfo: string
+    +importantNotes: string
+  }
+
+  class QuotationSheet {
+    +miniTourInfo: string
+    +costInclusions: string
+    +costExclusions: string
+  }
+}
+
+package "查詢參數模型 Query Parameter Models" {
+  class ItineraryQueryParams {
+    +search?: string
+    +orderStatus?: OrderStatus
+    +quotationType?: QuotationType
+    +sortBy?: string
+    +sortOrder?: SortOrder
+    +page?: number
+    +limit?: number
+  }
+
+  class AttractionQueryParams {
+    +search?: string
+    +regionCode?: string
+    +sortBy?: string
+    +sortOrder?: SortOrder
+    +page?: number
+    +limit?: number
+  }
+
+  ' 其他查詢參數類別（HotelQueryParams, MealQueryParams, TransportationQueryParams）
+  ' 結構類似，省略詳細屬性
+}
+
+package "表單資料模型 Form Data Models" {
+  class ItineraryFormData {
+    ' 繼承 Itinerary，排除 id, documentId, createdAt, updatedAt
+  }
+
+  class AttractionFormData {
+    ' 繼承 Attraction，排除 createdAt, updatedAt, publishedAt
+  }
+
+  ' 其他表單資料類別（HotelFormData, MealFormData, TransportationFormData）
+  ' 結構類似，省略詳細屬性
+}
+
+package "列舉型別 Enum Types" {
+  enum QuotationType {
+    direct
+    wholesale
+  }
+
+  enum OrderStatus {
+    draft
+    published
+    booked
+    closed
+  }
+
+  enum MealType {
+    素泊
+    一泊朝食
+    一泊二食
+  }
+
+  enum SortOrder {
+    asc
+    desc
+  }
+}
+
+' 建立關聯關係
+Itinerary ||--o{ DailyItinerary : contains
+Itinerary ||--o{ Flight : contains
+Itinerary ||--|| CostItem : has
+Itinerary ||--o{ TransportationDetail : contains
+Itinerary ||--o| ConfirmationSheet : optionally has
+Itinerary ||--o| QuotationSheet : optionally has
+Itinerary ||--|| QuotationType : has
+Itinerary ||--|| OrderStatus : has
+
+DailyItinerary ||--|| DailyItems : contains
+DailyItems ||--o{ DailyHotel : contains
+DailyItems ||--o{ Attraction : contains
+DailyItems ||--o{ Meal : contains
+
+DailyHotel --|> Hotel : extends
+DailyHotel ||--|| MealType : has
+
+TransportationDetail --|> Transportation : extends
+
+Attraction ||--o{ AttractionImage : contains
+
+' 查詢參數關聯
+ItineraryQueryParams ||--o| QuotationType : filters by
+ItineraryQueryParams ||--o| OrderStatus : filters by
+ItineraryQueryParams ||--o| SortOrder : sorts by
+
+AttractionQueryParams ||--o| SortOrder : sorts by
+
+' 表單資料關聯
+ItineraryFormData --|> Itinerary : based on
+AttractionFormData --|> Attraction : based on
+
+note top of Itinerary
+  核心實體：行程
+  包含所有必要的旅遊行程資訊
+  支援草稿、發布、下訂、結案等狀態
+end note
+
+note top of DailyItinerary
+  每日行程安排
+  包含當日的景點、餐食、住宿
+end note
+
+note right of TransportationDetail
+  交通詳細資訊
+  擴充基本 Transportation
+  加入實際使用天數和費用計算
+end note
+
+note right of DailyHotel
+  每日住宿安排
+  擴充基本 Hotel
+  加入每晚費用和餐食型態
+end note
+
+@enduml 

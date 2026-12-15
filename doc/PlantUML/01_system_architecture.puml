@@ -1,0 +1,93 @@
+@startuml 系統架構圖
+!define RECTANGLE class
+
+title 旅遊行程報價系統 - 系統架構圖
+
+package "前端 Frontend (Next.js 15)" {
+  package "展示層 Presentation Layer" {
+    [頁面元件 Pages] as Pages
+    [UI 元件 Components] as Components
+    [公開頁面 Public Pages] as PublicPages
+  }
+  
+  package "狀態管理層 State Management Layer" {
+    [Zustand Store] as Store #lightblue
+    [SWR Cache] as SWR #lightgreen
+  }
+  
+  package "服務層 Service Layer" {
+    [Strapi API Services] as Services
+    [認證服務 Auth Services] as AuthServices
+  }
+  
+  package "型別定義 Type Definitions" {
+    [資料模型 Data Models] as Models
+    [介面定義 Interfaces] as Interfaces
+  }
+  
+  package "共用工具 Utilities" {
+    [Custom Hooks] as Hooks
+    [樣式主題 Theme] as Theme
+  }
+}
+
+package "後端 Backend" {
+  [Strapi CMS] as Strapi
+  [Database] as DB
+  [檔案儲存 File Storage] as FileStorage
+}
+
+' 定義連接關係
+Pages --> Components : 使用
+Pages --> Store : 訂閱 (僅 Itinerary 編輯)
+Pages --> SWR : 訂閱 (其他 CRUD)
+Pages --> Hooks : 使用
+
+Components --> Models : 依賴型別
+Components --> Theme : 使用樣式
+
+Store --> Services : 呼叫 API
+SWR --> Services : 呼叫 API
+
+Services --> Models : 型別轉換
+Services --> Strapi : HTTP 請求
+
+AuthServices --> Strapi : 認證與 Token 驗證
+
+Strapi --> DB : 資料存取
+Strapi --> FileStorage : 檔案管理
+
+PublicPages --> Services : 直接 API 呼叫
+PublicPages --> Models : 型別定義
+
+note right of Store
+  僅用於 Itinerary 編輯
+  - itineraryStore
+  - itineraryEditorStore
+end note
+
+note right of SWR
+  用於所有列表及 CRUD
+  - Attractions
+  - Hotels  
+  - Meals
+  - Transportations
+end note
+
+note bottom of Services
+  統一的 API 服務層
+  - 錯誤處理
+  - 型別轉換
+  - Token 管理
+end note
+
+note top of Strapi
+  Strapi CMS 整合功能：
+  - 內建認證系統 (/auth/local)
+  - JWT Token 產生與驗證
+  - 使用者管理
+  - 資料 CRUD API
+  - 檔案上傳管理
+end note
+
+@enduml 

@@ -1,0 +1,137 @@
+@startuml SWR_CRUD流程序列圖
+title 旅遊行程報價系統 - SWR CRUD 流程 (Attractions 範例)
+
+actor User as U
+participant "頁面元件\nAttractionsPage" as Page
+participant "SWR Hook" as SWR
+participant "API Service\nattraction.ts" as API
+participant "Strapi CMS" as Strapi
+participant "Type Models\nattraction.ts" as Types
+
+== 初始化載入列表 ==
+U -> Page : 進入景點頁面
+Page -> SWR : useSWR(['attractions', params])
+activate SWR
+SWR -> API : fetchAttractions(token, params)
+activate API
+API -> API : buildQuery(params) // 建構查詢字串
+API -> Strapi : GET /attractions?{queryString}
+Strapi --> API : 回傳 Strapi 格式資料
+API -> Types : data.map(mapAttraction)
+Types --> API : 標準化 Attraction 陣列
+API --> SWR : { data: Attraction[], meta }
+deactivate API
+SWR -> SWR : 快取資料
+SWR --> Page : 回傳資料和狀態
+deactivate SWR
+Page -> Page : 渲染景點列表
+
+== 搜尋和篩選 ==
+U -> Page : 輸入搜尋關鍵字
+Page -> Page : setSearch(keyword)
+Page -> SWR : 觸發 key 變更
+activate SWR
+note over SWR : key: ['attractions', {search: 'keyword'}]
+SWR -> API : fetchAttractions(token, newParams)
+API -> Strapi : GET /attractions?search=keyword
+Strapi --> API : 篩選後資料
+API -> Types : 型別轉換
+Types --> API : 標準化資料
+API --> SWR : 新的搜尋結果
+SWR --> Page : 更新資料
+deactivate SWR
+Page -> Page : 重新渲染列表
+
+== 新增景點 ==
+U -> Page : 點擊新增景點
+Page -> Page : 開啟新增表單
+U -> Page : 填寫景點資料並提交
+Page -> API : createAttraction(token, formData)
+activate API
+API -> Types : 移除 documentId (createData)
+API -> Strapi : POST /attractions
+Strapi --> API : 回傳新增的資料
+API -> Types : mapAttraction(result.data)
+Types --> API : 標準化 Attraction 物件
+API --> Page : 回傳新增的景點
+deactivate API
+Page -> SWR : mutate() // 重新驗證快取
+activate SWR
+SWR -> API : 重新取得列表
+API -> Strapi : GET /attractions
+Strapi --> API : 最新資料
+API --> SWR : 更新快取
+SWR --> Page : 觸發重新渲染
+deactivate SWR
+Page -> Page : 顯示成功通知
+
+== 編輯景點 ==
+U -> Page : 點擊編輯景點
+Page -> API : updateAttraction(token, id, formData)
+activate API
+API -> Types : 移除 documentId (updateData)
+API -> Strapi : PUT /attractions/{id}
+Strapi --> API : 回傳更新後資料
+API -> Types : mapAttraction(result.data)
+Types --> API : 標準化 Attraction 物件
+API --> Page : 回傳更新的景點
+deactivate API
+Page -> SWR : mutate() // 重新驗證快取
+SWR -> SWR : 更新快取資料
+SWR --> Page : 觸發重新渲染
+Page -> Page : 顯示成功通知
+
+== 刪除景點 ==
+U -> Page : 點擊刪除景點
+Page -> Page : 顯示確認對話框
+U -> Page : 確認刪除
+Page -> API : deleteAttraction(token, id)
+activate API
+API -> Strapi : DELETE /attractions/{id}
+Strapi --> API : 刪除成功回應
+API --> Page : void (成功)
+deactivate API
+Page -> SWR : mutate() // 重新驗證快取
+activate SWR
+SWR -> API : 重新取得列表
+API -> Strapi : GET /attractions
+Strapi --> API : 最新資料 (不含已刪除項目)
+API --> SWR : 更新快取
+SWR --> Page : 觸發重新渲染
+deactivate SWR
+Page -> Page : 顯示成功通知
+
+== 錯誤處理 ==
+alt API 呼叫失敗
+    API -> API : 拋出錯誤
+    API --> Page : throw Error
+    Page -> Page : 顯示錯誤通知
+    Page -> SWR : 不觸發 mutate
+end
+
+alt SWR 快取失效
+    SWR -> SWR : 背景重新驗證
+    SWR -> API : fetchAttractions(token, params)
+    API -> Strapi : GET /attractions
+    Strapi --> API : 最新資料
+    API --> SWR : 更新快取
+    SWR --> Page : 靜默更新
+end
+
+note over SWR
+  SWR 特點：
+  - 自動快取管理
+  - 背景重新驗證
+  - 離線支援
+  - 重複請求去除
+  - 錯誤重試
+end note
+
+note over Page
+  其他 CRUD 模組相同模式：
+  - Hotels
+  - Meals  
+  - Transportations
+end note
+
+@enduml 

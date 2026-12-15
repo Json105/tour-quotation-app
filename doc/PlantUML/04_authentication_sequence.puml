@@ -1,0 +1,109 @@
+@startuml 認證流程序列圖
+title 旅遊行程報價系統 - 認證流程
+
+actor User as U
+participant "登入頁面\nLoginPage" as LoginPage
+participant "認證 Store\nauthStore" as AuthStore
+participant "認證服務\nauth.ts" as AuthService
+participant "Strapi CMS" as Strapi
+participant "Cookie" as Cookie
+participant "Middleware" as Middleware
+participant "受保護頁面\nProtectedPage" as ProtectedPage
+
+== 使用者登入 ==
+U -> LoginPage : 輸入帳號密碼
+LoginPage -> AuthStore : login(identifier, password)
+activate AuthStore
+AuthStore -> AuthService : login(identifier, password)
+activate AuthService
+AuthService -> Strapi : POST /auth/local
+Strapi --> AuthService : { jwt, user }
+AuthService -> Cookie : 設定 auth_token
+AuthService -> Cookie : 設定 user_info
+AuthService --> AuthStore : 回傳使用者資訊
+deactivate AuthService
+AuthStore -> AuthStore : 更新 user 狀態
+AuthStore -> AuthStore : 設定 isAuthenticated = true
+AuthStore --> LoginPage : 登入成功
+deactivate AuthStore
+LoginPage -> LoginPage : 跳轉到主頁面
+
+== 頁面路由保護 ==
+U -> ProtectedPage : 訪問受保護頁面
+ProtectedPage -> Middleware : 檢查路由權限
+activate Middleware
+Middleware -> Cookie : 讀取 auth_token
+alt Token 存在
+    Cookie --> Middleware : 回傳 token
+    Middleware -> Strapi : 驗證 token 有效性
+    Strapi --> Middleware : token 有效
+    Middleware --> ProtectedPage : 允許訪問
+else Token 不存在或無效
+    Middleware --> ProtectedPage : 重定向到登入頁
+    ProtectedPage -> LoginPage : 顯示登入介面
+end
+deactivate Middleware
+
+== API 請求認證 ==
+ProtectedPage -> AuthService : 發送 API 請求
+activate AuthService
+AuthService -> Cookie : 讀取 auth_token
+Cookie --> AuthService : 回傳 token
+AuthService -> Strapi : API 請求 (Bearer token)
+alt Token 有效
+    Strapi --> AuthService : 回傳請求資料
+    AuthService --> ProtectedPage : 成功回應
+else Token 過期或無效
+    Strapi --> AuthService : 401 Unauthorized
+    AuthService -> AuthStore : logout() // 自動登出
+    AuthStore -> Cookie : 清除 auth_token
+    AuthStore -> Cookie : 清除 user_info
+    AuthService --> ProtectedPage : 認證失敗
+    ProtectedPage -> LoginPage : 重定向到登入頁
+end
+deactivate AuthService
+
+== 使用者登出 ==
+U -> ProtectedPage : 點擊登出
+ProtectedPage -> AuthStore : logout()
+activate AuthStore
+AuthStore -> Cookie : 清除 auth_token
+AuthStore -> Cookie : 清除 user_info
+AuthStore -> AuthStore : 設定 isAuthenticated = false
+AuthStore -> AuthStore : 清除 user 狀態
+AuthStore --> ProtectedPage : 登出成功
+deactivate AuthStore
+ProtectedPage -> LoginPage : 重定向到登入頁
+
+== 公開頁面訪問 ==
+U -> "公開行程頁面\nPublicItineraryPage" : 訪問公開行程
+activate "公開行程頁面\nPublicItineraryPage"
+"公開行程頁面\nPublicItineraryPage" -> AuthService : getPublicItinerary(id)
+activate AuthService
+AuthService -> AuthService : 使用公開 API Token
+AuthService -> Strapi : GET /itineraries/{id} (Public Token)
+Strapi --> AuthService : 回傳行程資料
+AuthService --> "公開行程頁面\nPublicItineraryPage" : 公開行程資料
+deactivate AuthService
+"公開行程頁面\nPublicItineraryPage" -> "公開行程頁面\nPublicItineraryPage" : 渲染公開檢視
+deactivate "公開行程頁面\nPublicItineraryPage"
+
+== 權限檢查 ==
+note over AuthStore
+  權限檢查邏輯：
+  - isAuthenticated: 是否已登入
+  - isAdmin: 是否為管理員
+  - 控制 CRUD 操作權限
+end note
+
+ProtectedPage -> AuthStore : 檢查權限
+AuthStore -> Cookie : 讀取 user_info
+Cookie --> AuthStore : 使用者角色資訊
+AuthStore --> ProtectedPage : 權限狀態
+alt 有權限
+    ProtectedPage -> ProtectedPage : 顯示完整功能
+else 無權限
+    ProtectedPage -> ProtectedPage : 隱藏管理功能
+end
+
+@enduml 

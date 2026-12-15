@@ -1,0 +1,168 @@
+@startuml SearchComponentsArchitecture
+title "搜尋篩選分頁組件架構圖"\n"共用組件與資料流關係"
+
+skinparam backgroundColor transparent
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+
+package "頁面層 (Pages)" as Pages {
+    component "AttractionsPage" as AP #lightblue
+    component "HotelsPage" as HP #lightblue
+    component "MealsPage" as MP #lightblue
+    component "TransportationsPage" as TP #lightblue
+    
+    note bottom of AP
+      "所有 Items 頁面使用相同模式："
+      "• useItemList(type, standardOptions)"
+      "• 標準 CRUD 操作"
+      "• 表格顯示 + 搜尋 + 分頁"
+    end note
+}
+
+package "行程編輯層 (Itinerary)" as Itinerary {
+    component "ItineraryItemsPanel" as IIP #lightgreen
+    
+    note top of IIP
+      "行程項目選擇面板："
+      "• useItemList(type, selectorOptions)"
+      "• 選擇器模式配置"
+      "• 管理已選項目狀態"
+    end note
+}
+
+package "共用組件層 (Common Components)" as Common {
+    component "ItemSearchDialog" as ISD #orange
+    component "SearchInputGroup" as SIG #lightyellow
+    component "PaginationControls" as PC #lightyellow
+    component "SuspenseTableWrapper" as STW #lightyellow
+    
+    note bottom of ISD
+      "項目搜尋對話框："
+      "• 支援外部/內部搜尋控制"
+      "• 卡片佈局顯示"
+      "• 單選/多選模式"
+      "• 本地分頁邏輯"
+    end note
+}
+
+package "資料管理層 (Data Layer)" as DataLayer {
+    component "useItemList Hook" as UIL #yellow
+    component "SWR Cache" as SWR #lightcoral
+    component "API Services" as API #lightgray
+    
+    note right of UIL
+      "共用資料 Hook："
+      "• 統一狀態管理"
+      "• 搜尋邏輯封裝"
+      "• 分頁控制"
+      "• 載入狀態"
+      "• 配置靈活性"
+    end note
+}
+
+package "型別定義 (Types)" as Types {
+    component "ItemType" as IT #lightsteelblue
+    component "UseItemListOptions" as ULO #lightsteelblue
+    component "UseItemListResult" as ULR #lightsteelblue
+    
+    note bottom of ULO
+      "配置選項："
+      "• defaultLimit: 預設每頁數量"
+      "• enablePagination: 是否啟用分頁"
+      "• suspense: 是否使用 Suspense"
+    end note
+}
+
+' === 依賴關係 ===
+
+' 頁面層依賴
+AP ..> UIL : useAttractionList()
+HP ..> UIL : useHotelList()
+MP ..> UIL : useMealList()
+TP ..> UIL : useTransportationList()
+
+' 頁面層使用共用組件
+AP ..> SIG : "搜尋輸入"
+AP ..> PC : "分頁控制"
+AP ..> STW : "表格包裝"
+
+HP ..> SIG : "搜尋輸入"
+HP ..> PC : "分頁控制"
+HP ..> STW : "表格包裝"
+
+MP ..> SIG : "搜尋輸入"
+MP ..> PC : "分頁控制"
+MP ..> STW : "表格包裝"
+
+TP ..> SIG : "搜尋輸入"
+TP ..> PC : "分頁控制"
+TP ..> STW : "表格包裝"
+
+' 行程編輯層依賴
+IIP ..> UIL : "useItemList()"
+IIP ..> ISD : "項目選擇對話框"
+
+' 對話框組件依賴
+ISD ..> SIG : "搜尋輸入"
+ISD ..> PC : "分頁控制"
+
+' 資料層依賴
+UIL ..> SWR : "useSWR()"
+SWR ..> API : "fetcher functions"
+
+' 型別依賴
+UIL ..> IT : "ItemType"
+UIL ..> ULO : "UseItemListOptions"
+UIL ..> ULR : "UseItemListResult"
+
+' === 資料流向 ===
+
+' 標準頁面資料流
+UIL -down-> AP : "{items, searchInput, handleSearch,\n page, setPage, isValidating...}"
+UIL -down-> HP : "相同資料結構"
+UIL -down-> MP : "相同資料結構"  
+UIL -down-> TP : "相同資料結構"
+
+' 選擇器資料流
+UIL -right-> IIP : "{items, searchInput, handleSearch,\n clearSearch, isValidating...}"
+IIP -down-> ISD : "{items, searchInput, setSearchInput,\n onSearch, onClearSearch...}"
+
+' SWR 資料流
+SWR -up-> UIL : "{data, isValidating, error, mutate}"
+API -up-> SWR : "{data: T[], meta: {pagination}}"
+
+' === 配置差異 ===
+
+note as N1
+  "**標準頁面配置：**"
+  "• defaultLimit: 10"
+  "• enablePagination: true"
+  "• suspense: true"
+  ""
+  "**選擇器配置：**"
+  "• defaultLimit: 100"
+  "• enablePagination: false"
+  "• suspense: false"
+end note
+
+N1 .. UIL
+
+' === 搜尋模式 ===
+
+note as N2
+  "**搜尋控制模式：**"
+  ""
+  "1. **外部控制** (ItineraryItemsPanel)"
+  "   • 父組件管理搜尋狀態"
+  "   • 傳遞 searchInput, onSearch 等 props"
+  "   • API 層面搜尋"
+  ""
+  "2. **內部控制** (ItemSearchDialog fallback)"
+  "   • 組件內部管理搜尋狀態"
+  "   • 前端過濾邏輯"
+  "   • 向下相容性"
+end note
+
+N2 .. ISD
+
+@enduml
